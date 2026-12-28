@@ -13,7 +13,8 @@ function getSettings() {
     apiKey: "",
     model: GPT.DEFAULT_MODEL,
     targetLang: GPT.DEFAULT_TARGET_LANG,
-    glossaryText: GPT.defaultGlossaryText()
+    glossaryText: GPT.defaultGlossaryText(),
+    autoDetectTerms: true
   });
 }
 
@@ -55,8 +56,9 @@ function cacheKeyFor(url, lang, glossaryHash, text) {
 
 /* ---------- Gemini ---------- */
 
-function systemInstruction(settings) {
+function systemInstruction(settings, extraTerms) {
   var glossary = GPT.parseGlossary(settings.glossaryText);
+  if (extraTerms && extraTerms.length) glossary.keep = glossary.keep.concat(extraTerms);
   var lines = [
     "You are a professional translator for technical documentation.",
     "Translate every input segment into the target language: " + settings.targetLang + ".",
@@ -78,7 +80,7 @@ function systemInstruction(settings) {
   return lines.join("\n");
 }
 
-async function callGemini(settings, texts) {
+async function callGemini(settings, texts, extraTerms) {
   var model = encodeURIComponent(settings.model.trim() || GPT.DEFAULT_MODEL);
   var response = await fetch(API_BASE + model + ":generateContent", {
     method: "POST",
@@ -87,7 +89,7 @@ async function callGemini(settings, texts) {
       "x-goog-api-key": settings.apiKey.trim()
     },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction(settings) }] },
+      systemInstruction: { parts: [{ text: systemInstruction(settings, extraTerms) }] },
       contents: [{ role: "user", parts: [{ text: JSON.stringify(texts) }] }],
       generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
     })
@@ -109,18 +111,46 @@ async function callGemini(settings, texts) {
 
 /* Translate one batch; on a malformed reply, split and retry smaller.
    On hard failure, throw so originals stay untouched. */
-async function translateBatch(settings, segments, depth) {
+async function translateBatch(settings, segments, depth, extraTerms) {
   var texts = segments.map(function (s) { return s.text; });
-  var reply = await callGemini(settings, texts);
+  var reply = await callGemini(settings, texts, extraTerms);
   try {
     return GPT.parseTranslationResponse(reply, segments.length);
   } catch (parseErr) {
     if (segments.length <= 1 || depth >= 3) throw parseErr;
     var mid = Math.ceil(segments.length / 2);
-    var first = await translateBatch(settings, segments.slice(0, mid), depth + 1);
-    var second = await translateBatch(settings, segments.slice(mid), depth + 1);
+    var first = await translateBatch(settings, segments.slice(0, mid), depth + 1, extraTerms);
+    var second = await translateBatch(settings, segments.slice(mid), depth + 1, extraTerms);
     return first.concat(second);
   }
+}
+
+/* Ask Gemini which specialized terms on THIS page must stay untranslated
+   (product names, technical vocabulary, proper nouns). Best-effort: any
+   failure returns [] so translation still proceeds with the glossary. */
+async function detectPageTerms(settings, segments) {
+  var sample = segments.map(function (s) { return s.text; }).join("\n").slice(0, 8000);
+  if (sample.trim().length < 80) return [];
+  var model = encodeURIComponent(settings.model.trim() || GPT.DEFAULT_MODEL);
+  var response = await fetch(API_BASE + model + ":generateContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": settings.apiKey.trim() },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: [
+        "You extract specialized terminology from a web page before it is translated into " + settings.targetLang + ".",
+        "List the terms that must stay EXACTLY as written in the translation: product, service and company names; established technical terms of this page's field that practitioners use as-is; proper nouns; abbreviations.",
+        "Do NOT list ordinary words that translate normally, whole sentences, or terms already in the target language.",
+        "At most 60 terms, each at most 5 words, copied exactly as they appear in the text.",
+        "Reply with ONLY a JSON array of strings, no explanations, no markdown fences."
+      ].join("\n") }] },
+      contents: [{ role: "user", parts: [{ text: sample }] }],
+      generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+    })
+  });
+  if (!response.ok) return [];
+  var data = await response.json();
+  var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  return GPT.parseDetectedTerms(parts.map(function (p) { return p.text || ""; }).join(""), 60);
 }
 
 /* ---------- page translation job ---------- */
@@ -150,7 +180,16 @@ async function translatePage(tabId) {
       return setStatus(tabId, { running: false, status: "empty" });
     }
 
-    var glossaryHash = GPT.hashString(settings.glossaryText || "");
+    var detectedTerms = [];
+    if (settings.autoDetectTerms !== false) {
+      setStatus(tabId, { status: "detecting" });
+      try {
+        var found = await detectPageTerms(settings, segments);
+        detectedTerms = GPT.mergeDetectedTerms(GPT.parseGlossary(settings.glossaryText), found);
+      } catch (e) { detectedTerms = []; }
+      setStatus(tabId, { status: "translating", detectedTerms: detectedTerms });
+    }
+    var glossaryHash = GPT.hashString((settings.glossaryText || "") + "\n" + detectedTerms.join("\n"));
     var keys = segments.map(function (s) {
       return cacheKeyFor(url, settings.targetLang, glossaryHash, s.text);
     });
@@ -176,7 +215,7 @@ async function translatePage(tabId) {
 
     for (var b = 0; b < batches.length; b++) {
       var batch = batches[b];
-      var translations = await translateBatch(settings, batch, 0);
+      var translations = await translateBatch(settings, batch, 0, detectedTerms);
       var items = batch.map(function (seg, i) { return { id: seg.id, text: translations[i] }; });
       await chrome.tabs.sendMessage(tabId, { target: "gpt-content", type: "apply", items: items, rtl: rtl });
       var toCache = {};

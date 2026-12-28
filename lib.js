@@ -142,6 +142,38 @@
     return lead + String(translated).trim() + trail;
   }
 
+  /* Parse the model's auto-detected page terms: a JSON array of strings
+     (or {"terms": [...]}). Sanitizes, dedupes case-insensitively, caps. */
+  function parseDetectedTerms(text, maxTerms) {
+    maxTerms = maxTerms || 60;
+    var raw = String(text || "").trim()
+      .replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return []; }
+    var arr = Array.isArray(data) ? data
+      : (data && Array.isArray(data.terms) ? data.terms : []);
+    var seen = {}, out = [];
+    arr.forEach(function (item) {
+      var term = String(item && item.term ? item.term : item || "").trim();
+      if (!term || term.length > 60 || term.split(/\s+/).length > 5) return;
+      if (!/\p{L}/u.test(term)) return;
+      var key = term.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      if (out.length < maxTerms) out.push(term);
+    });
+    return out;
+  }
+
+  /* Merge auto-detected terms into a keep-list, skipping ones already
+     covered by the user's glossary (keep or mapped). */
+  function mergeDetectedTerms(glossary, detected) {
+    var covered = {};
+    (glossary.keep || []).forEach(function (t) { covered[t.toLowerCase()] = true; });
+    Object.keys(glossary.map || {}).forEach(function (t) { covered[t.toLowerCase()] = true; });
+    return (detected || []).filter(function (t) { return !covered[t.toLowerCase()]; });
+  }
+
   var api = {
     DEFAULT_MODEL: DEFAULT_MODEL,
     DEFAULT_TARGET_LANG: DEFAULT_TARGET_LANG,
@@ -153,7 +185,9 @@
     parseTranslationResponse: parseTranslationResponse,
     hashString: hashString,
     shouldTranslateText: shouldTranslateText,
-    withOriginalWhitespace: withOriginalWhitespace
+    withOriginalWhitespace: withOriginalWhitespace,
+    parseDetectedTerms: parseDetectedTerms,
+    mergeDetectedTerms: mergeDetectedTerms
   };
 
   root.GPT = api;

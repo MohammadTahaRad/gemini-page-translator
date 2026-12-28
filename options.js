@@ -1,6 +1,6 @@
 "use strict";
 var els = {};
-["apiKey", "model", "targetLang", "glossary", "saveBtn",
+["apiKey", "model", "targetLang", "glossary", "autoDetectTerms", "saveBtn",
  "resetGlossaryBtn", "clearCacheBtn", "status"].forEach(function (id) {
   els[id] = document.getElementById(id);
 });
@@ -12,12 +12,14 @@ async function load() {
     apiKey: "",
     model: GPT.DEFAULT_MODEL,
     targetLang: GPT.DEFAULT_TARGET_LANG,
-    glossaryText: GPT.defaultGlossaryText()
+    glossaryText: GPT.defaultGlossaryText(),
+    autoDetectTerms: true
   });
   els.apiKey.value = s.apiKey;
   els.model.value = s.model;
   els.targetLang.value = s.targetLang;
   els.glossary.value = s.glossaryText;
+  els.autoDetectTerms.checked = s.autoDetectTerms !== false;
 }
 
 els.saveBtn.addEventListener("click", async function () {
@@ -25,7 +27,8 @@ els.saveBtn.addEventListener("click", async function () {
     apiKey: els.apiKey.value.trim(),
     model: els.model.value.trim() || GPT.DEFAULT_MODEL,
     targetLang: els.targetLang.value,
-    glossaryText: els.glossary.value
+    glossaryText: els.glossary.value,
+    autoDetectTerms: els.autoDetectTerms.checked
   });
   say(els.apiKey.value.trim()
     ? "ذخیره شد ✅ حالا از پاپ‌آپ افزونه صفحه را ترجمه کن."

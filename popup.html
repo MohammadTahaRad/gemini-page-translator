@@ -8,6 +8,13 @@
 <body>
   <h1>مترجم حرفه‌ای صفحه</h1>
   <p class="sub">با Gemini و واژه‌نامه تخصصی</p>
+  <div id="tabCard" class="tab-card" hidden>
+    <img id="tabIcon" alt="" width="16" height="16">
+    <div class="tab-meta">
+      <div id="tabTitle" class="tab-title"></div>
+      <div id="tabHost" class="tab-host" dir="ltr"></div>
+    </div>
+  </div>
   <div id="keyWarning" class="warn" hidden>
     کلید API تنظیم نشده. اول از تنظیمات کلید Gemini خودت رو وارد کن.
   </div>
@@ -18,6 +25,10 @@
     <p id="progressText" class="status"></p>
   </div>
   <p id="status" class="status" role="status"></p>
+  <div id="detectedWrap" hidden>
+    <p class="detected-title">اصطلاحات تخصصی این صفحه که هوش مصنوعی شناخت:</p>
+    <div id="detectedTerms" class="chips" dir="ltr"></div>
+  </div>
   <button id="optionsBtn" class="link">تنظیمات و واژه‌نامه</button>
   <script src="lib.js"></script>
   <script src="popup.js"></script>

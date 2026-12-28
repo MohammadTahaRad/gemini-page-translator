@@ -56,4 +56,20 @@ const GPT = require("../lib.js");
   assert.notStrictEqual(GPT.hashString("abc"), GPT.hashString("abd"));
 }
 
+// Auto-detected term parsing and merging.
+{
+  assert.deepStrictEqual(
+    GPT.parseDetectedTerms('["Next.js", "route", "Next.js", "", "  API  "]'),
+    ["Next.js", "route", "API"]);
+  assert.deepStrictEqual(
+    GPT.parseDetectedTerms('{"terms":[{"term":"Kubernetes"},"pod"]}'),
+    ["Kubernetes", "pod"]);
+  assert.deepStrictEqual(GPT.parseDetectedTerms("not json"), []);
+  assert.deepStrictEqual(
+    GPT.parseDetectedTerms('["' + "word ".repeat(9).trim() + '", "ok"]'), ["ok"]);
+  const g = GPT.parseGlossary("route\ndeployment = استقرار");
+  assert.deepStrictEqual(
+    GPT.mergeDetectedTerms(g, ["Route", "deployment", "webhook"]), ["webhook"]);
+}
+
 console.log("All lib tests passed.");

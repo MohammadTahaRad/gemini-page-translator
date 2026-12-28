@@ -2,7 +2,8 @@
 var tabId = null;
 var els = {};
 ["translateBtn", "restoreBtn", "optionsBtn", "status", "keyWarning",
- "progressWrap", "progressBar", "progressText"].forEach(function (id) {
+ "progressWrap", "progressBar", "progressText",
+ "tabCard", "tabIcon", "tabTitle", "tabHost", "detectedWrap", "detectedTerms"].forEach(function (id) {
   els[id] = document.getElementById(id);
 });
 
@@ -20,6 +21,7 @@ function showJob(job) {
   }
   var messages = {
     collecting: "در حال خواندن متن صفحه…",
+    detecting: "هوش مصنوعی دارد اصطلاحات تخصصی این صفحه را می‌شناسد…",
     translating: "در حال ترجمه با Gemini…",
     done: "ترجمه کامل شد ✅ اصطلاحات تخصصی دست‌نخورده ماندند.",
     empty: "متن قابل ترجمه‌ای در این صفحه پیدا نشد.",
@@ -28,11 +30,31 @@ function showJob(job) {
     error: "خطا: " + (job.error || "نامشخص") + " — متن اصلی صفحه دست‌نخورده ماند."
   };
   if (messages[job.status]) els.status.textContent = messages[job.status];
+  if (job.detectedTerms && job.detectedTerms.length) {
+    els.detectedWrap.hidden = false;
+    els.detectedTerms.textContent = "";
+    job.detectedTerms.slice(0, 30).forEach(function (term) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = term;
+      els.detectedTerms.appendChild(chip);
+    });
+  }
 }
 
 async function init() {
   var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  tabId = tabs[0] && tabs[0].id;
+  var tab = tabs[0] || {};
+  tabId = tab.id;
+  if (tab.title || tab.url) {
+    els.tabCard.hidden = false;
+    els.tabTitle.textContent = tab.title || "بدون عنوان";
+    els.tabTitle.title = tab.title || "";
+    try { els.tabHost.textContent = new URL(tab.url).hostname; }
+    catch (e) { els.tabHost.textContent = tab.url || ""; }
+    if (tab.favIconUrl) els.tabIcon.src = tab.favIconUrl;
+    else els.tabIcon.hidden = true;
+  }
   var settings = await chrome.storage.local.get({ apiKey: "" });
   if (!settings.apiKey.trim()) {
     els.keyWarning.hidden = false;
