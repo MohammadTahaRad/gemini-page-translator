@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مترجم Gemini</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>مترجم حرفه‌ای صفحه</h1>
+  <p class="sub">با Gemini و واژه‌نامه تخصصی</p>
+  <div id="keyWarning" class="warn" hidden>
+    کلید API تنظیم نشده. اول از تنظیمات کلید Gemini خودت رو وارد کن.
+  </div>
+  <button id="translateBtn" class="primary">ترجمه این صفحه</button>
+  <button id="restoreBtn">برگرداندن متن اصلی</button>
+  <div id="progressWrap" hidden>
+    <div class="bar"><div id="progressBar"></div></div>
+    <p id="progressText" class="status"></p>
+  </div>
+  <p id="status" class="status" role="status"></p>
+  <button id="optionsBtn" class="link">تنظیمات و واژه‌نامه</button>
+  <script src="lib.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

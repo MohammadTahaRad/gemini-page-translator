@@ -1,0 +1,14 @@
+body { font-family: Tahoma, "Segoe UI", sans-serif; width: 280px; margin: 0; padding: 16px; background: #0f172a; color: #e2e8f0; }
+h1 { font-size: 16px; margin: 0 0 2px; }
+.sub { margin: 0 0 14px; color: #94a3b8; font-size: 12px; }
+button { display: block; width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #334155; border-radius: 10px; background: #1e293b; color: #e2e8f0; font: inherit; font-size: 14px; cursor: pointer; }
+button:hover:not(:disabled) { background: #273549; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: bold; }
+button.primary:hover:not(:disabled) { background: #0f766e; }
+button.link { background: none; border: none; color: #5eead4; font-size: 13px; padding: 4px; }
+.warn { background: #451a03; border: 1px solid #b45309; color: #fcd34d; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.8; }
+.bar { height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+#progressBar { height: 100%; width: 0; background: #14b8a6; transition: width .3s; }
+.status { font-size: 13px; line-height: 1.9; color: #cbd5e1; min-height: 1em; }
+.status.error { color: #fca5a5; }

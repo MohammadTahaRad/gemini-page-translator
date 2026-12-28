@@ -1,0 +1,59 @@
+"use strict";
+const assert = require("assert");
+const GPT = require("../lib.js");
+
+// Glossary parsing: keep-as-is, preferred translation, comments/blanks.
+{
+  const g = GPT.parseGlossary(
+    "TiDB Self-Managed\nroute\ndeployment = استقرار\n# comment\n\n  component  \n"
+  );
+  assert.deepStrictEqual(g.keep, ["TiDB Self-Managed", "route", "component"]);
+  assert.deepStrictEqual(g.map, { deployment: "استقرار" });
+  assert.ok(GPT.DEFAULT_GLOSSARY_TERMS.includes("TiDB Self-Managed"));
+  assert.ok(GPT.DEFAULT_GLOSSARY_TERMS.includes("route"));
+  assert.strictEqual(GPT.parseGlossary("").keep.length, 0);
+}
+
+// Batching respects count and character limits, preserves order.
+{
+  const segs = Array.from({ length: 95 }, (_, i) => ({ id: "s" + i, text: "x".repeat(10) }));
+  const batches = GPT.buildBatches(segs, 40, 6000);
+  assert.deepStrictEqual(batches.map((b) => b.length), [40, 40, 15]);
+  const big = [{ id: "a", text: "y".repeat(5000) }, { id: "b", text: "y".repeat(5000) }];
+  assert.strictEqual(GPT.buildBatches(big, 40, 6000).length, 2);
+  assert.deepStrictEqual(GPT.buildBatches([], 40, 6000), []);
+}
+
+// Response parsing: bare array, wrapped object, fenced, wrong count, garbage.
+{
+  assert.deepStrictEqual(GPT.parseTranslationResponse('["الف","ب"]', 2), ["الف", "ب"]);
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse('{"translations":["الف"]}', 1), ["الف"]);
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse("```json\n[\"الف\"]\n```", 1), ["الف"]);
+  assert.throws(() => GPT.parseTranslationResponse('["فقط یکی"]', 2), /expected 2/);
+  assert.throws(() => GPT.parseTranslationResponse("not json", 1));
+  assert.throws(() => GPT.parseTranslationResponse('{"x":1}', 1), /not a JSON array/);
+}
+
+// Text filtering.
+{
+  assert.strictEqual(GPT.shouldTranslateText("Deploy TiDB Self-Managed on Kubernetes"), true);
+  assert.strictEqual(GPT.shouldTranslateText("12345"), false);
+  assert.strictEqual(GPT.shouldTranslateText("https://example.com/docs"), false);
+  assert.strictEqual(GPT.shouldTranslateText("user@example.com"), false);
+  assert.strictEqual(GPT.shouldTranslateText("  "), false);
+  assert.strictEqual(GPT.shouldTranslateText("const x = f({a:1});"), false);
+}
+
+// Whitespace preservation, RTL detection, hash stability.
+{
+  assert.strictEqual(GPT.withOriginalWhitespace("  Hello\n", "سلام"), "  سلام\n");
+  assert.strictEqual(GPT.isRtlLang("fa"), true);
+  assert.strictEqual(GPT.isRtlLang("ar-EG"), true);
+  assert.strictEqual(GPT.isRtlLang("en"), false);
+  assert.strictEqual(GPT.hashString("abc"), GPT.hashString("abc"));
+  assert.notStrictEqual(GPT.hashString("abc"), GPT.hashString("abd"));
+}
+
+console.log("All lib tests passed.");
