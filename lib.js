@@ -174,6 +174,30 @@
     return (detected || []).filter(function (t) { return !covered[t.toLowerCase()]; });
   }
 
+
+  /* User-visible attributes worth translating alongside page text:
+     search-box placeholders, tooltips, screen-reader labels and image alt
+     text are part of what the reader sees, so they translate too — while
+     form values, names, ids and other machine-facing attributes never do. */
+  var TRANSLATABLE_ATTRIBUTES = ["placeholder", "title", "aria-label", "alt"];
+
+  function shouldTranslateAttribute(tagName, attrName, value, inputType) {
+    var tag = String(tagName || "").toUpperCase();
+    var attr = String(attrName || "").toLowerCase();
+    var type = String(inputType || "").toLowerCase();
+    if (TRANSLATABLE_ATTRIBUTES.indexOf(attr) === -1) return false;
+    if (!shouldTranslateText(value)) return false;
+    if (attr === "placeholder") {
+      if (tag !== "INPUT" && tag !== "TEXTAREA") return false;
+      if (type === "hidden" || type === "password") return false;
+    }
+    if (attr === "alt") {
+      if (tag === "IMG" || tag === "AREA") return true;
+      return tag === "INPUT" && type === "image";
+    }
+    return true; // title / aria-label on any element
+  }
+
   var api = {
     DEFAULT_MODEL: DEFAULT_MODEL,
     DEFAULT_TARGET_LANG: DEFAULT_TARGET_LANG,
@@ -187,7 +211,9 @@
     shouldTranslateText: shouldTranslateText,
     withOriginalWhitespace: withOriginalWhitespace,
     parseDetectedTerms: parseDetectedTerms,
-    mergeDetectedTerms: mergeDetectedTerms
+    mergeDetectedTerms: mergeDetectedTerms,
+    TRANSLATABLE_ATTRIBUTES: TRANSLATABLE_ATTRIBUTES,
+    shouldTranslateAttribute: shouldTranslateAttribute
   };
 
   root.GPT = api;

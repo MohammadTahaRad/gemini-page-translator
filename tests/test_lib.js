@@ -72,4 +72,22 @@ const GPT = require("../lib.js");
     GPT.mergeDetectedTerms(g, ["Route", "deployment", "webhook"]), ["webhook"]);
 }
 
+
+// Visible-attribute translation rules.
+{
+  assert.strictEqual(GPT.shouldTranslateAttribute("INPUT", "placeholder", "Search the docs"), true);
+  assert.strictEqual(GPT.shouldTranslateAttribute("TEXTAREA", "placeholder", "Write a comment"), true);
+  assert.strictEqual(GPT.shouldTranslateAttribute("INPUT", "placeholder", "Your password", "password"), false);
+  assert.strictEqual(GPT.shouldTranslateAttribute("DIV", "placeholder", "Search"), false);
+  assert.strictEqual(GPT.shouldTranslateAttribute("IMG", "alt", "Architecture diagram"), true);
+  assert.strictEqual(GPT.shouldTranslateAttribute("DIV", "alt", "Architecture diagram"), false);
+  assert.strictEqual(GPT.shouldTranslateAttribute("BUTTON", "aria-label", "Close dialog"), true);
+  assert.strictEqual(GPT.shouldTranslateAttribute("A", "title", "Open the guide"), true);
+  assert.strictEqual(GPT.shouldTranslateAttribute("INPUT", "value", "Submit now"), false);
+  assert.strictEqual(GPT.shouldTranslateAttribute("INPUT", "name", "username"), false);
+  assert.strictEqual(GPT.shouldTranslateAttribute("IMG", "alt", "12345"), false);
+  assert.deepStrictEqual(GPT.TRANSLATABLE_ATTRIBUTES,
+    ["placeholder", "title", "aria-label", "alt"]);
+}
+
 console.log("All lib tests passed.");

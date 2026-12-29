@@ -16,7 +16,8 @@
   };
 
   var state = {
-    nodes: new Map(),      // id -> {node, original}
+    nodes: new Map(),      // id -> {node, original} | {kind:"attr", el, attr, original} | {kind:"title", original}
+    attrSeen: new Map(),   // element -> Set of attribute names already collected
     dirChanges: new Map(), // element -> original dir attribute (or null)
     nextId: 1,
     translated: false
@@ -67,7 +68,39 @@
       segments.push({ id: id, text: node.nodeValue.trim() });
       if (segments.length >= 4000) break; // safety cap for huge pages
     }
+    collectAttributes(segments);
+    if (document.title && GPT.shouldTranslateText(document.title) &&
+        !state.titleCollected) {
+      state.titleCollected = true;
+      var titleId = "s" + state.nextId++;
+      state.nodes.set(titleId, { kind: "title", original: document.title });
+      segments.push({ id: titleId, text: document.title.trim() });
+    }
     return segments;
+  }
+
+  /* Placeholders, tooltips, aria-labels and alt text are visible UI too.
+     Form values/names/ids are machine-facing and never collected. */
+  function collectAttributes(segments) {
+    var els = document.body.querySelectorAll(
+      "[placeholder], [title], [aria-label], img[alt], area[alt]");
+    for (var i = 0; i < els.length && segments.length < 4000; i++) {
+      var el = els[i];
+      if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+      var style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      var seenAttrs = state.attrSeen.get(el);
+      if (!seenAttrs) { seenAttrs = new Set(); state.attrSeen.set(el, seenAttrs); }
+      GPT.TRANSLATABLE_ATTRIBUTES.forEach(function (attr) {
+        if (seenAttrs.has(attr) || segments.length >= 4000) return;
+        var value = el.getAttribute(attr);
+        if (!GPT.shouldTranslateAttribute(el.tagName, attr, value, el.type)) return;
+        seenAttrs.add(attr);
+        var id = "s" + state.nextId++;
+        state.nodes.set(id, { kind: "attr", el: el, attr: attr, original: value });
+        segments.push({ id: id, text: value.trim() });
+      });
+    }
   }
 
   function closestBlock(el) {
@@ -82,7 +115,25 @@
     var applied = 0;
     (items || []).forEach(function (item) {
       var entry = state.nodes.get(item.id);
-      if (!entry || !entry.node.isConnected) return;
+      if (!entry) return;
+      if (entry.kind === "title") {
+        document.title = item.text.trim();
+        entry.translatedValue = document.title;
+        applied++;
+        return;
+      }
+      if (entry.kind === "attr") {
+        if (!entry.el.isConnected) return;
+        entry.el.setAttribute(entry.attr, item.text.trim());
+        entry.translatedValue = entry.el.getAttribute(entry.attr);
+        applied++;
+        if (rtl && entry.attr === "placeholder" && !state.dirChanges.has(entry.el)) {
+          state.dirChanges.set(entry.el, entry.el.getAttribute("dir"));
+          entry.el.setAttribute("dir", "rtl");
+        }
+        return;
+      }
+      if (!entry.node.isConnected) return;
       entry.node.nodeValue = GPT.withOriginalWhitespace(entry.original, item.text);
       applied++;
       if (rtl) {
@@ -100,7 +151,20 @@
   function restore() {
     var restored = 0;
     state.nodes.forEach(function (entry) {
-      if (entry.node.isConnected) {
+      if (entry.kind === "title") {
+        // Only undo our own change; the page may have retitled itself since.
+        if (!entry.translatedValue || document.title === entry.translatedValue) {
+          document.title = entry.original;
+          restored++;
+        }
+      } else if (entry.kind === "attr") {
+        if (entry.el.isConnected &&
+            (!entry.translatedValue ||
+             entry.el.getAttribute(entry.attr) === entry.translatedValue)) {
+          entry.el.setAttribute(entry.attr, entry.original);
+          restored++;
+        }
+      } else if (entry.node.isConnected) {
         entry.node.nodeValue = entry.original;
         restored++;
       }
