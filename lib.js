@@ -85,13 +85,33 @@
     return batches;
   }
 
+  /* Parse JSON from a model reply, tolerating prose around the JSON value
+     (models sometimes add "Here is the translation:" before the array).
+     Falls back to the first {...} or [...] substring; throws if none parses. */
+  function parseJsonLoose(raw) {
+    try { return JSON.parse(raw); } catch (firstError) {
+      var starts = [];
+      for (var i = 0; i < raw.length; i++) {
+        if (raw[i] === "[" || raw[i] === "{") starts.push(i);
+      }
+      for (var s = 0; s < starts.length; s++) {
+        var close = raw[starts[s]] === "[" ? "]" : "}";
+        var end = raw.lastIndexOf(close);
+        if (end <= starts[s]) continue;
+        try { return JSON.parse(raw.slice(starts[s], end + 1)); } catch (e) { /* try next */ }
+      }
+      throw firstError;
+    }
+  }
+
   /* Parse the model's reply into an array of exactly `expected` strings.
-     Accepts a bare JSON array, {"translations": [...]}, or a fenced block.
+     Accepts a bare JSON array, {"translations": [...]}, a fenced block, or
+     JSON wrapped in explanatory prose.
      Throws on invalid JSON or wrong count so the caller can retry smaller. */
   function parseTranslationResponse(text, expected) {
     var raw = String(text || "").trim();
     raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    var data = JSON.parse(raw);
+    var data = parseJsonLoose(raw);
     var arr = null;
     if (Array.isArray(data)) arr = data;
     else if (data && Array.isArray(data.translations)) arr = data.translations;
@@ -149,7 +169,7 @@
     var raw = String(text || "").trim()
       .replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
     var data;
-    try { data = JSON.parse(raw); } catch (e) { return []; }
+    try { data = parseJsonLoose(raw); } catch (e) { return []; }
     var arr = Array.isArray(data) ? data
       : (data && Array.isArray(data.terms) ? data.terms : []);
     var seen = {}, out = [];

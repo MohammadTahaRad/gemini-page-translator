@@ -31,6 +31,12 @@ const GPT = require("../lib.js");
     GPT.parseTranslationResponse('{"translations":["الف"]}', 1), ["الف"]);
   assert.deepStrictEqual(
     GPT.parseTranslationResponse("```json\n[\"الف\"]\n```", 1), ["الف"]);
+  // JSON wrapped in explanatory prose still parses.
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse('Here is the translation: ["الف","ب"] Hope that helps!', 2),
+    ["الف", "ب"]);
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse('Sure! {"translations":["الف"]} done', 1), ["الف"]);
   assert.throws(() => GPT.parseTranslationResponse('["فقط یکی"]', 2), /expected 2/);
   assert.throws(() => GPT.parseTranslationResponse("not json", 1));
   assert.throws(() => GPT.parseTranslationResponse('{"x":1}', 1), /not a JSON array/);
@@ -63,6 +69,9 @@ const GPT = require("../lib.js");
     ["Next.js", "route", "API"]);
   assert.deepStrictEqual(
     GPT.parseDetectedTerms('{"terms":[{"term":"Kubernetes"},"pod"]}'),
+    ["Kubernetes", "pod"]);
+  assert.deepStrictEqual(
+    GPT.parseDetectedTerms('Terms found: ["Kubernetes", "pod"] (end)'),
     ["Kubernetes", "pod"]);
   assert.deepStrictEqual(GPT.parseDetectedTerms("not json"), []);
   assert.deepStrictEqual(
