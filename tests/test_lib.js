@@ -12,6 +12,11 @@ const GPT = require("../lib.js");
   assert.ok(GPT.DEFAULT_GLOSSARY_TERMS.includes("TiDB Self-Managed"));
   assert.ok(GPT.DEFAULT_GLOSSARY_TERMS.includes("route"));
   assert.strictEqual(GPT.parseGlossary("").keep.length, 0);
+  // Duplicate keep lines dedupe case-insensitively; a mapped term is not
+  // also kept as-is (the preferred translation wins).
+  const g2 = GPT.parseGlossary("Route\nroute\ndeployment\nDeployment = استقرار");
+  assert.deepStrictEqual(g2.keep, ["Route"]);
+  assert.deepStrictEqual(g2.map, { Deployment: "استقرار" });
 }
 
 // Batching respects count and character limits, preserves order.

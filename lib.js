@@ -45,6 +45,7 @@
   function parseGlossary(text) {
     var keep = [];
     var map = {};
+    var seenKeep = {};
     String(text || "").split(/\r?\n/).forEach(function (line) {
       var trimmed = line.trim();
       if (!trimmed || trimmed.charAt(0) === "#") return;
@@ -53,10 +54,17 @@
         var term = trimmed.slice(0, eq).trim();
         var preferred = trimmed.slice(eq + 1).trim();
         if (term && preferred) map[term] = preferred;
-      } else {
+      } else if (!seenKeep[trimmed.toLowerCase()]) {
+        // Duplicate keep lines (any casing) add nothing; keep the first.
+        seenKeep[trimmed.toLowerCase()] = true;
         keep.push(trimmed);
       }
     });
+    // A term with a preferred translation must not also be keep-as-is;
+    // the explicit mapping wins over a bare keep line.
+    var mapped = {};
+    Object.keys(map).forEach(function (t) { mapped[t.toLowerCase()] = true; });
+    keep = keep.filter(function (t) { return !mapped[t.toLowerCase()]; });
     return { keep: keep, map: map };
   }
 
