@@ -128,6 +128,25 @@
     if (arr.length !== expected) {
       throw new Error("Model returned " + arr.length + " items, expected " + expected);
     }
+    // Models sometimes return {"id": n, "text": ...} items out of order.
+    // When every item carries an integer id forming a full 0-based or
+    // 1-based permutation, restore the original order by id.
+    var ids = arr.map(function (item) {
+      return item && Number.isInteger(item.id) ? item.id : null;
+    });
+    if (ids.every(function (id) { return id !== null; })) {
+      var base = ids.indexOf(0) !== -1 ? 0 : 1;
+      var seen = {};
+      var isPermutation = ids.every(function (id) {
+        var slot = id - base;
+        if (slot < 0 || slot >= arr.length || seen[slot]) return false;
+        seen[slot] = true;
+        return true;
+      });
+      if (isPermutation) {
+        arr = arr.slice().sort(function (a, b) { return a.id - b.id; });
+      }
+    }
     return arr.map(function (item) {
       if (typeof item === "string") return item;
       if (item && typeof item.text === "string") return item.text;

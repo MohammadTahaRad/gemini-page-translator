@@ -42,6 +42,13 @@ const GPT = require("../lib.js");
     ["الف", "ب"]);
   assert.deepStrictEqual(
     GPT.parseTranslationResponse('Sure! {"translations":["الف"]} done', 1), ["الف"]);
+  // Out-of-order {"id", "text"} items are restored to id order (0- or 1-based).
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse('[{"id":2,"text":"ب"},{"id":1,"text":"الف"}]', 2),
+    ["الف", "ب"]);
+  assert.deepStrictEqual(
+    GPT.parseTranslationResponse('[{"id":1,"text":"ب"},{"id":0,"text":"الف"}]', 2),
+    ["الف", "ب"]);
   assert.throws(() => GPT.parseTranslationResponse('["فقط یکی"]', 2), /expected 2/);
   assert.throws(() => GPT.parseTranslationResponse("not json", 1));
   assert.throws(() => GPT.parseTranslationResponse('{"x":1}', 1), /not a JSON array/);
